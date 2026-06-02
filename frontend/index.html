@@ -184,7 +184,7 @@
         </div>
     </dialog>
 
-    <div id="welcome-overlay" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:999;display:flex;align-items:center;justify-content:center">
+    <div id="welcome-overlay" onclick="if(event.target===this){this.remove();localStorage.setItem('welcome_dismissed','1')}" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:999;display:flex;align-items:center;justify-content:center">
         <div style="background:#fff;border-radius:12px;padding:32px 40px;max-width:520px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,.2);position:relative">
             <button onclick="this.closest('#welcome-overlay').remove();localStorage.setItem('welcome_dismissed','1')" style="position:absolute;top:12px;right:16px;background:none;border:none;font-size:20px;cursor:pointer;color:var(--text-muted)">✕</button>
             <h3 style="margin:0 0 16px;font-size:18px">📋 使用指南</h3>
