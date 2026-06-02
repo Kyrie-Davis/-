@@ -192,14 +192,28 @@
         const proj = Workflow.current();
         const hasSkeleton = proj.literature.filter(l => l.skeleton);
         const savedSel = Workflow.getArticleSelection();
-        // 按点击顺序排序
         const ordered = Object.entries(savedSel)
             .filter(([, v]) => v)
             .sort(([, a], [, b]) => (typeof a === "number" ? a : 0) - (typeof b === "number" ? b : 0));
         const parts = [];
         const paraMap = {};
+        const refParts = [];
         let seq = 0;
+        let refSeq = 0;
         ordered.forEach(([key]) => {
+            if (key.startsWith("ref_")) {
+                // 参考文献条目：ref_<litIdx>_<refIdx>
+                const parts2 = key.split("_");
+                const litIdx = parseInt(parts2[1]);
+                const refIdx = parseInt(parts2[2]);
+                const lit = hasSkeleton[litIdx];
+                if (!lit || !lit.references) return;
+                const refText = lit.references[refIdx];
+                if (!refText) return;
+                refSeq++;
+                refParts.push("[" + refSeq + "] " + refText);
+                return;
+            }
             const [litIdx, num] = key.split("_");
             const lit = hasSkeleton[parseInt(litIdx)];
             if (!lit) return;
@@ -209,15 +223,17 @@
             seq++;
             const newNum = String(seq);
             parts.push(newNum + ". " + sec.title);
-            // 重新编号段落骨架中的子序号（兼容缩进）
             let renum = sec.paraSkeleton;
             renum = renum.replace(/^\d+\.\s/, newNum + ". ");
             const subRx = new RegExp("^(\\s*)" + num + "\\.(\\d+)", "gm");
             renum = renum.replace(subRx, "$1" + newNum + ".$2");
             paraMap["sec_" + (seq - 1)] = renum;
         });
-        const mergedText = parts.join("\n");
-        if (mergedText) {
+        let mergedText = parts.join("\n");
+        if (refParts.length > 0) {
+            mergedText += "\n\n参考文献\n" + refParts.join("\n");
+        }
+        if (mergedText.trim()) {
             Workflow.setMergedSkeleton(mergedText);
             Workflow.setBulkKeypoints(paraMap);
         } else {
@@ -240,6 +256,7 @@
             const card = el("div", "result-box skeleton-lit-card");
             card.innerHTML = "<h4>📄 文献" + labels[idx] + "：" + escapeHtml(lit.filename) + "</h4>"
                 + "<div class='skeleton-check-grid'>"
+                + "<div style='font-weight:600;margin-bottom:2px;color:var(--text-muted)'>文章架构选择卡</div>"
                 + sections.map(sec => {
                     const key = idx + "_" + sec.number;
                     const checked = key in savedSel ? " checked" : "";
@@ -248,22 +265,40 @@
                         + "'" + checked + " onchange='window._onSkeletonCheck()'><span>"
                         + sec.number + ". " + escapeHtml(sec.title) + "</span></label>";
                 }).join("")
-                + "</div>";
+                + "</div>"
+                + (lit.references && lit.references.length > 0
+                    ? "<div class='skeleton-check-grid' style='margin-top:8px;border-top:1px dashed var(--border);padding-top:8px'>"
+                    + "<div style='font-weight:600;margin-bottom:2px;color:var(--text-muted)'>参考文献选择卡</div>"
+                    + lit.references.map((ref, ri) => {
+                        const refKey = "ref_" + idx + "_" + ri;
+                        const checked = refKey in savedSel ? " checked" : "";
+                        const refCbId = "sel_" + refKey;
+                        const shortRef = ref.length > 60 ? ref.substring(0, 60) + "…" : ref;
+                        return "<label class='skeleton-check-item'><input type='checkbox' id='" + refCbId
+                            + "'" + checked + " onchange='window._onSkeletonCheck()'><span style='font-size:12px;color:#555'>"
+                            + escapeHtml(shortRef) + "</span></label>";
+                    }).join("")
+                    + "</div>" : "");
             pool.appendChild(card);
         });
 
-        if (proj.mergedSkeleton.length > 0) {
+        function showMergedDisplay() {
+            let text = Workflow.getMergedSkeletonText();
+            const refs = Workflow.getMergedReferences();
+            if (refs.length > 0) {
+                text += "\n\n参考文献\n" + refs.join("\n");
+            }
             $("#merged-skeleton").classList.remove("hidden");
-            $("#merged-skeleton-display").innerHTML =
-                "<pre>" + escapeHtml(Workflow.getMergedSkeletonText()) + "</pre>";
-            $("#merged-skeleton-editor").value = Workflow.getMergedSkeletonText();
+            $("#merged-skeleton-display").innerHTML = "<pre>" + escapeHtml(text) + "</pre>";
+            $("#merged-skeleton-editor").value = text;
+        }
+
+        if (proj.mergedSkeleton.length > 0) {
+            showMergedDisplay();
         } else if (Object.keys(savedSel).length > 0) {
             rebuildMergedFromCheckboxes();
             if (proj.mergedSkeleton.length > 0) {
-                $("#merged-skeleton").classList.remove("hidden");
-                $("#merged-skeleton-display").innerHTML =
-                    "<pre>" + escapeHtml(Workflow.getMergedSkeletonText()) + "</pre>";
-                $("#merged-skeleton-editor").value = Workflow.getMergedSkeletonText();
+                showMergedDisplay();
             }
         } else {
             $("#merged-skeleton").classList.add("hidden");
@@ -287,10 +322,13 @@
         Workflow.saveArticleSelection(savedSel);
 
         const mergedText = rebuildMergedFromCheckboxes();
-        if (mergedText) {
+        if (mergedText.trim()) {
+            let displayText = Workflow.getMergedSkeletonText();
+            const refs = Workflow.getMergedReferences();
+            if (refs.length > 0) displayText += "\n\n参考文献\n" + refs.join("\n");
             $("#merged-skeleton").classList.remove("hidden");
-            $("#merged-skeleton-display").innerHTML = "<pre>" + escapeHtml(mergedText) + "</pre>";
-            $("#merged-skeleton-editor").value = mergedText;
+            $("#merged-skeleton-display").innerHTML = "<pre>" + escapeHtml(displayText) + "</pre>";
+            $("#merged-skeleton-editor").value = displayText;
         } else {
             $("#merged-skeleton").classList.add("hidden");
         }
@@ -315,6 +353,14 @@
             kpResult.classList.remove("hidden");
             kpResult.innerHTML = "<h3>📝 段落骨架及叙事逻辑（确认 / 驳回 / 编辑）</h3>"
                 + "<p style='font-size:13px;color:var(--text-muted)'>全部确认后即可进入下一步</p>";
+            // 显示参考文献
+            const refs = Workflow.getMergedReferences();
+            if (refs.length > 0) {
+                const refCard = el("div", "keypoint-card");
+                refCard.innerHTML = "<h4>📚 参考文献</h4><div style='white-space:pre-wrap;font-size:13px;line-height:1.8;color:#555'>"
+                    + refs.map(r => escapeHtml(r)).join("<br>") + "</div>";
+                kpResult.appendChild(refCard);
+            }
             proj.mergedSkeleton.forEach(sec => {
                 const kp = proj.keypoints[sec.id];
                 if (!kp) return;
@@ -478,6 +524,14 @@
         if (meta.author) html += "姓名：" + escapeHtml(meta.author) + "<br>";
         if (meta.studentId) html += "学号：" + escapeHtml(meta.studentId);
         html += "</div>";
+        // 参考文献
+        const refs = Workflow.getMergedReferences();
+        if (refs.length > 0) {
+            html += "<div class='pw-section'><div class='pw-h1'>参考文献</div>";
+            refs.forEach(r => { html += "<div class='pw-body' style='text-indent:0'>" + escapeHtml(r) + "</div>"; });
+            html += "</div>";
+        }
+
         proj.mergedSkeleton.forEach(sec => {
             html += "<div class='pw-section'>";
             html += "<div class='pw-h1'>" + escapeHtml(sec.number + " " + sec.title) + "</div>";
@@ -690,6 +744,35 @@
             return missing;
         }
 
+        function parseReferences(text) {
+            const patterns = ["参考文献", "References", "REFERENCES", "reference"];
+            let startIdx = -1;
+            for (const p of patterns) {
+                const idx = text.lastIndexOf(p);
+                if (idx > startIdx) startIdx = idx;
+            }
+            if (startIdx < 0) return [];
+            const refText = text.substring(startIdx);
+            const refs = [];
+            // 按 [1] 或 1. 或 [1] 模式切割
+            const lines = refText.split("\n");
+            let current = "";
+            for (const line of lines) {
+                const m = line.match(/^\s*\[?\d+\]?[.\s]+/);
+                if (m && current.trim().length > 10) {
+                    refs.push(current.trim());
+                    current = line.replace(m[0], "").trim();
+                } else if (m) {
+                    current = line.replace(m[0], "").trim();
+                } else if (current) {
+                    current += " " + line.trim();
+                }
+            }
+            if (current.trim().length > 10) refs.push(current.trim());
+            // 过滤掉明显不是参考文献的行
+            return refs.filter(r => r.length > 15 && !/^[①②③④⑤⑥⑦⑧⑨⑩]/.test(r));
+        }
+
         /* 步骤1：拆骨架 */
         $("#btn-step1-analyze").addEventListener("click", async () => {
             const proj = Workflow.current();
@@ -722,6 +805,9 @@
                     }
 
                     Workflow.setLiteratureSkeleton(lit.id, response);
+                    // 提取参考文献
+                    const refs = parseReferences(lit.text);
+                    Workflow.setLiteratureReferences(lit.id, refs);
                 }
 
                 toast("骨架拆解完成！（" + unprocessed.length + " 篇）", "success");

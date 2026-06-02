@@ -72,6 +72,14 @@ const Workflow = (() => {
         }
     }
 
+    function setLiteratureReferences(litId, refs) {
+        const lit = project.literature.find(l => l.id === litId);
+        if (lit) {
+            lit.references = refs;
+            Storage.save(project);
+        }
+    }
+
     function addTemplate(filename, text, fmt) {
         if (!project.templates) project.templates = [];
         project.templates.push({
@@ -109,7 +117,18 @@ const Workflow = (() => {
     function setMergedSkeleton(skeletonText) {
         const sections = parseSkeletonSections(skeletonText);
         project.mergedSkeleton = sections;
+        // 提取参考文献行
+        const refMatch = skeletonText.match(/\n参考文献\n([\s\S]*)/);
+        if (refMatch) {
+            project.mergedReferences = refMatch[1].split("\n").filter(l => l.trim());
+        } else {
+            project.mergedReferences = [];
+        }
         Storage.save(project);
+    }
+
+    function getMergedReferences() {
+        return project.mergedReferences || [];
     }
 
     function parseSkeletonSections(text) {
@@ -332,7 +351,8 @@ const Workflow = (() => {
     return {
         load, current, setStep, canAccessStep, getStepStatus,
         addLiterature, removeLiterature, setLiteratureSkeleton,
-        setMergedSkeleton, setKeypoints, setBulkKeypoints,
+        setLiteratureReferences,
+        setMergedSkeleton, getMergedReferences, setKeypoints, setBulkKeypoints,
         setKeypointStatus, setProse,
         addTemplate, removeTemplate, getTemplates,
         saveArticleSelection, getArticleSelection,
