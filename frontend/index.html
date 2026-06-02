@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>课程论文水文流水线</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header id="app-header">
+        <div class="header-left">
+            <h1>🖋️ 课程论文水文流水线</h1>
+        </div>
+        <div class="header-right">
+            <select id="project-selector" class="project-select">
+                <option value="">-- 选择项目 --</option>
+            </select>
+            <button id="btn-delete-project" class="btn btn-outline btn-sm" title="删除所选项目" style="display:none;color:var(--danger)">✕</button>
+            <button id="btn-new-project" class="btn btn-outline">+ 新建项目</button>
+            <button id="btn-settings" class="btn btn-outline" title="设置 API Key">⚙</button>
+        </div>
+    </header>
+
+    <div id="app-body">
+        <aside id="sidebar">
+            <nav id="step-nav">
+                <div class="step-item" data-step="1">
+                    <span class="step-num">①</span>
+                    <span class="step-label">丢文献</span>
+                    <span class="step-status"></span>
+                </div>
+                <div class="step-item" data-step="2">
+                    <span class="step-num">②</span>
+                    <span class="step-label">选择文章架构</span>
+                    <span class="step-status"></span>
+                </div>
+                <div class="step-item" data-step="3">
+                    <span class="step-num">③</span>
+                    <span class="step-label">段落骨架及叙事逻辑</span>
+                    <span class="step-status"></span>
+                </div>
+                <div class="step-item" data-step="4">
+                    <span class="step-num">④</span>
+                    <span class="step-label">开窗生成</span>
+                    <span class="step-status"></span>
+                </div>
+                <div class="step-item" data-step="5">
+                    <span class="step-num">⑤</span>
+                    <span class="step-label">组装导出</span>
+                    <span class="step-status"></span>
+                </div>
+            </nav>
+        </aside>
+
+        <main id="main-content">
+            <!-- 步骤1：丢文献 -->
+            <section id="step1-panel" class="step-panel hidden">
+                <h2>📄 第1步：丢文献给小查</h2>
+                <div class="upload-area" id="upload-zone">
+                    <div class="upload-icon">📤</div>
+                    <p>拖拽 PDF 文件到此处，或点击选择</p>
+                    <input type="file" id="file-input" accept=".pdf" hidden multiple>
+                    <button class="btn btn-primary" id="btn-select-pdf">选择 PDF 文件</button>
+                    <p class="upload-hint">单次 ≤3 篇全文，不超过 10MB/篇</p>
+                </div>
+                <div id="literature-list" class="lit-list"></div>
+                <div class="action-bar">
+                    <button class="btn btn-primary" id="btn-step1-analyze" disabled>🔍 小查拆骨架</button>
+                </div>
+            </section>
+
+            <!-- 步骤2：选择文章架构 -->
+            <section id="step2-panel" class="step-panel hidden">
+                <h2>🔧 第2步：选择文章架构</h2>
+                <p style="font-size:12px;color:var(--text-muted);margin-bottom:4px">勾选每篇文献的文章架构章节，自动合并到下方总骨架</p>
+                <div id="step2-literature-skeletons" class="skeleton-pool"></div>
+                <div id="merged-skeleton" class="result-box hidden">
+                    <div class="result-header">
+                        <h3>📋 融合总骨架（可编辑）</h3>
+                        <button class="btn btn-sm btn-outline" id="btn-toggle-edit-skeleton">✏️ 编辑</button>
+                    </div>
+                    <div id="merged-skeleton-display"></div>
+                    <textarea id="merged-skeleton-editor" class="skeleton-editor hidden" rows="20"></textarea>
+                    <button class="btn btn-success" id="btn-step2-confirm">✅ 确认骨架，进入下一步</button>
+                </div>
+            </section>
+
+            <!-- 步骤3：段落骨架及叙事逻辑 -->
+            <section id="step3-panel" class="step-panel hidden">
+                <h2>💡 第3步：段落骨架及叙事逻辑</h2>
+                <div id="step3-skeleton-preview"></div>
+                <div id="keypoints-result" class="result-box"></div>
+            </section>
+
+            <!-- 步骤4：开窗生成 Prose -->
+            <section id="step4-panel" class="step-panel hidden">
+                <h2>🚀 第4步：分段生成 Prose</h2>
+                <p class="step-hint">⚠️ 每个段落点击「开窗生成」，会在新标签页独立对话，互不污染。</p>
+                <div id="template-import-area" style="margin-bottom:16px;padding:12px 16px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius)">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                        <h3 style="margin:0;font-size:14px">📋 模板导入</h3>
+                        <button class="btn btn-sm btn-outline" id="btn-import-template">+ 导入文件</button>
+                    </div>
+                    <input type="file" id="template-file-input" accept=".docx,.tex,.txt,.md" hidden>
+                    <div id="template-list" style="font-size:13px;color:var(--text-muted)">暂无模板</div>
+                </div>
+                <div id="prose-section-list"></div>
+                <div class="action-bar">
+                    <button class="btn btn-success" id="btn-step5-complete">✅ 全部段落生成完毕</button>
+                </div>
+            </section>
+
+            <!-- 步骤6：组装导出 -->
+            <section id="step5-panel" class="step-panel hidden">
+                <h2>📄 第5步：排版导出</h2>
+                <p class="step-hint">预览 Word 排版效果，可导出 Word 或编译 PDF。</p>
+                <div id="paper-meta-fields" style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+                    <input type="text" id="paper-college" placeholder="学院名称" class="paper-meta-input" style="flex:1;min-width:140px">
+                    <input type="text" id="paper-major" placeholder="专业班级" class="paper-meta-input" style="flex:1;min-width:120px">
+                    <input type="text" id="paper-author" placeholder="姓名" class="paper-meta-input" style="flex:1;min-width:100px">
+                    <input type="text" id="paper-student-id" placeholder="学号" class="paper-meta-input" style="flex:1;min-width:120px">
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                    <h3 style="margin:0">📄 排版预览</h3>
+                    <button class="btn btn-primary" id="btn-export-docx" title="导出格式化 Word 文档">📄 导出 Word</button>
+                </div>
+                <div id="paper-word-preview" class="paper-word-preview"></div>
+            </section>
+
+            <!-- 空状态 -->
+            <section id="empty-state" class="step-panel">
+                <div class="empty-box">
+                    <div class="empty-icon">📚</div>
+                    <h2>欢迎使用课程论文水文流水线</h2>
+                    <p>选择或新建一个项目开始吧</p>
+                    <p class="empty-hint">kyrie 出骨架和眼睛，小查出速度和体力</p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <footer id="app-footer">
+        <div class="footer-left">
+            <span id="status-text">💡 选择或新建项目开始</span>
+        </div>
+        <div class="footer-right">
+            <button class="btn btn-sm btn-outline" id="btn-prev-step" disabled>← 上一步</button>
+            <span id="current-step-indicator"></span>
+            <button class="btn btn-sm btn-primary" id="btn-next-step" disabled>下一步 →</button>
+        </div>
+    </footer>
+
+    <!-- 新建项目弹窗 -->
+    <dialog id="new-project-dialog">
+        <h3>新建项目</h3>
+        <input type="text" id="new-project-name" placeholder="输入论文名称（如：数字化转型与企业创新）" autofocus>
+        <div class="dialog-actions">
+            <button class="btn btn-outline" id="btn-dialog-cancel">取消</button>
+            <button class="btn btn-primary" id="btn-dialog-create">创建</button>
+        </div>
+    </dialog>
+
+    <!-- API Key 设置弹窗 -->
+    <dialog id="settings-dialog">
+        <h3>⚙ AI 模型设置</h3>
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
+            选择模型并填入对应 API Key，保存在浏览器本地。各平台注册即送免费额度。
+        </p>
+        <label style="font-weight:600;font-size:13px;margin-bottom:4px;display:block">选择模型</label>
+        <select id="provider-select" class="project-select" style="width:100%;margin-bottom:12px">
+            <option value="deepseek">DeepSeek（免费额度多）</option>
+            <option value="kimi">Kimi 月之暗面</option>
+            <option value="doubao">豆包 字节跳动</option>
+        </select>
+        <label style="font-weight:600;font-size:13px;margin-bottom:4px;display:block">API Key</label>
+        <input type="password" id="api-key-input" placeholder="sk-..." autocomplete="off" style="margin-bottom:4px">
+        <p id="settings-key-hint" style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
+            <a href="https://platform.deepseek.com/api_keys" target="_blank" id="settings-key-url">获取 Key →</a>
+        </p>
+        <div class="dialog-actions">
+            <button class="btn btn-outline" id="btn-settings-cancel">取消</button>
+            <button class="btn btn-outline" id="btn-settings-clear">清除</button>
+            <button class="btn btn-primary" id="btn-settings-save">保存</button>
+        </div>
+    </dialog>
+
+    <script src="/js/storage.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/workflow.js"></script>
+    <script src="/js/ui.js"></script>
+</body>
+</html>

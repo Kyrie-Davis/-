@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分段生成 — 小查写作窗口</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        body { flex-direction: column; }
+        #prose-header {
+            padding: 12px 20px;
+            background: #fff;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #prose-header h2 { font-size: 16px; margin: 0; }
+        .prose-context {
+            padding: 16px 20px;
+            background: #fffbeb;
+            border-bottom: 1px solid #fde68a;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .prose-context h3 { font-size: 14px; margin-bottom: 4px; }
+        #prose-result {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            line-height: 1.8;
+            font-size: 15px;
+        }
+        #prose-input-area {
+            padding: 16px 20px;
+            border-top: 1px solid var(--border);
+            background: #fff;
+            display: flex;
+            gap: 10px;
+        }
+        #prose-input-area textarea {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            font-size: 14px;
+            font-family: inherit;
+            resize: none;
+            min-height: 60px;
+        }
+        .empty-prose {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <div id="prose-header">
+        <h2 id="prose-title">🚀 分段生成 Prose</h2>
+        <button class="btn btn-sm btn-outline" id="btn-close-window">✕ 关闭窗口</button>
+    </div>
+
+    <div class="prose-context" id="prose-context">
+        <h3 id="section-title"></h3>
+        <div id="section-keypoints"></div>
+    </div>
+
+    <div id="prose-result">
+        <div class="empty-prose" id="prose-placeholder">
+            <p>📝 点击下方按钮，小查将根据骨架和 Keypoints 为你生成完整段落</p>
+            <button class="btn btn-primary" id="btn-generate-prose" style="margin-top:12px">🤖 生成 Prose</button>
+        </div>
+    </div>
+
+    <div id="prose-input-area">
+        <textarea id="prose-edit-area" placeholder="生成后的 prose 可以在这里编辑…" rows="3" hidden></textarea>
+        <button class="btn btn-primary" id="btn-save-prose" hidden>💾 保存并同步</button>
+    </div>
+
+    <script>
+    (function () {
+        const urlParams = new URLSearchParams(window.location.search);
+        const projectId = urlParams.get("project");
+        const sectionId = urlParams.get("section");
+
+        if (!projectId || !sectionId) {
+            document.body.innerHTML = "<div class='empty-prose'><p>❌ 缺少项目或段落参数</p></div>";
+            return;
+        }
+
+        const raw = localStorage.getItem("pipeline_projects");
+        if (!raw) {
+            document.body.innerHTML = "<div class='empty-prose'><p>❌ 未找到项目数据</p></div>";
+            return;
+        }
+
+        const projects = JSON.parse(raw);
+        const project = projects[projectId];
+        if (!project) {
+            document.body.innerHTML = "<div class='empty-prose'><p>❌ 项目不存在</p></div>";
+            return;
+        }
+
+        const section = project.mergedSkeleton.find(s => s.id === sectionId);
+        if (!section) {
+            document.body.innerHTML = "<div class='empty-prose'><p>❌ 段落不存在</p></div>";
+            return;
+        }
+
+        document.getElementById("prose-title").textContent = "🚀 " + section.number + " " + section.title;
+        document.getElementById("section-title").textContent = section.number + " " + section.title;
+
+        const kp = project.keypoints[sectionId];
+        const kpDiv = document.getElementById("section-keypoints");
+        kpDiv.innerHTML = kp
+            ? "<pre style='white-space:pre-wrap;font-family:inherit;margin:0'>" + escapeHtml(kp.content) + "</pre>"
+            : "<em>无 Keypoints</em>";
+
+        const existingProse = project.prose[sectionId];
+        if (existingProse && existingProse.status === "done") {
+            document.getElementById("prose-placeholder").innerHTML = "";
+            document.getElementById("prose-result").innerHTML =
+                "<pre style='white-space:pre-wrap;font-family:inherit'>" + escapeHtml(existingProse.content) + "</pre>";
+            showEditor(existingProse.content);
+        }
+
+        function escapeHtml(text) {
+            const d = document.createElement("div");
+            d.textContent = text;
+            return d.innerHTML;
+        }
+
+        function showEditor(content) {
+            const ta = document.getElementById("prose-edit-area");
+            const btn = document.getElementById("btn-save-prose");
+            ta.hidden = false;
+            btn.hidden = false;
+            ta.value = content || "";
+        }
+
+        function saveProse(content) {
+            project.prose[sectionId] = { content, status: "done" };
+            projects[projectId] = project;
+            localStorage.setItem("pipeline_projects", JSON.stringify(projects));
+        }
+
+        document.getElementById("btn-generate-prose").addEventListener("click", async () => {
+            const btn = document.getElementById("btn-generate-prose");
+            btn.disabled = true;
+            btn.textContent = "⏳ 小查写作中…";
+
+            // 文献骨架作为参考素材（只提取命名实体：理论名、方法名、作者年份等）
+            const skelRefs = project.literature
+                .filter(l => l.skeleton)
+                .map((l, i) => "【文献" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[i] + "：" + l.filename + "】\n" + l.skeleton)
+                .join("\n\n");
+            const prompt = [
+                "你是学术论文写作助手。请根据以下策略，为论文的【单个段落】撰写正文。",
+                "",
+                "写作策略：",
+                "1. 论文主题：" + project.name + "。这是整篇论文的核心议题，你的写作必须紧扣这个主题。",
+                "2. 当前段落：" + section.number + " " + section.title + "。你只负责写这一段，不要涉及其他段落的内容。",
+                "3. 段落骨架：",
+                kp ? kp.content : "（无）",
+                "",
+                "骨架说明了本段的叙事推进逻辑和应覆盖的论据。请将骨架中的每一条展开为连贯的学术论述。",
+                "",
+                "4. 参考素材（文献骨架，从中提取理论名称、方法名称、作者年份等具体信息）：",
+                skelRefs.substring(0, 6000),
+                "",
+                "要求：",
+                "- 紧扣「" + project.name + "」这一主题展开本段论述",
+                "- 只写「" + section.title + "」这一段的正文，不要预告或总结其他段落",
+                "- 从参考素材中提取具体的理论、方法、变量名称，严禁使用[理论A]等占位符",
+                "- 口语化与理论化结合，不要纯学术腔，像学者在聊天",
+                "- 严禁全段用\"首先，其次，再次，接着，最后\"串联，过渡方式要多样",
+                "- 500-1500 字，逻辑连贯",
+                "- 直接输出正文，不要问候语和前缀",
+            ].join("\n");
+
+            try {
+                const apiKey = localStorage.getItem("api_key") || "";
+                const provider = localStorage.getItem("provider") || "deepseek";
+                const res = await fetch("/api/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ step: 5, prompt, provider, api_key: apiKey }),
+                });
+                if (!res.ok) throw new Error("API 请求失败");
+                const data = await res.json();
+                const content = data.content;
+
+                document.getElementById("prose-placeholder").innerHTML = "";
+                document.getElementById("prose-result").innerHTML =
+                    "<pre style='white-space:pre-wrap;font-family:inherit'>" + escapeHtml(content) + "</pre>";
+                saveProse(content);
+                showEditor(content);
+
+                document.title = "✓ " + document.title.replace("🚀", "");
+            } catch (err) {
+                document.getElementById("prose-result").innerHTML =
+                    "<p style='color:var(--danger)'>错误：" + escapeHtml(err.message) + "</p>";
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "🔄 重新生成";
+            }
+        });
+
+        document.getElementById("btn-save-prose").addEventListener("click", () => {
+            const content = document.getElementById("prose-edit-area").value.trim();
+            if (!content) return;
+            saveProse(content);
+            document.getElementById("prose-result").innerHTML =
+                "<pre style='white-space:pre-wrap;font-family:inherit'>" + escapeHtml(content) + "</pre>";
+            alert("已保存！回到主窗口。");
+            window.close();
+        });
+
+        document.getElementById("btn-close-window").addEventListener("click", () => {
+            window.close();
+        });
+    })();
+    </script>
+</body>
+</html>
