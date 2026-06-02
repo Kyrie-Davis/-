@@ -353,12 +353,43 @@
             kpResult.classList.remove("hidden");
             kpResult.innerHTML = "<h3>📝 段落骨架及叙事逻辑（确认 / 驳回 / 编辑）</h3>"
                 + "<p style='font-size:13px;color:var(--text-muted)'>全部确认后即可进入下一步</p>";
-            // 显示参考文献
+            // 显示参考文献（可编辑）
             const refs = Workflow.getMergedReferences();
             if (refs.length > 0) {
                 const refCard = el("div", "keypoint-card");
-                refCard.innerHTML = "<h4>📚 参考文献</h4><div style='white-space:pre-wrap;font-size:13px;line-height:1.8;color:#555'>"
+                refCard.innerHTML = "<h4>📚 参考文献</h4>"
+                    + "<div class='kp-content' id='merged-refs-content' style='white-space:pre-wrap;font-size:13px;line-height:1.8;color:#555;margin:8px 0'>"
                     + refs.map(r => escapeHtml(r)).join("<br>") + "</div>";
+                const refActions = el("div", "kp-actions");
+                const editRefBtn = el("button", "btn btn-sm btn-outline", "✏️ 编辑参考文献");
+                editRefBtn.onclick = () => {
+                    const contentDiv = document.getElementById("merged-refs-content");
+                    contentDiv.contentEditable = "true";
+                    contentDiv.style.outline = "2px solid var(--primary)";
+                    contentDiv.style.borderRadius = "4px";
+                    contentDiv.style.padding = "8px";
+                    contentDiv.style.background = "#fefce8";
+                    contentDiv.focus();
+                    refActions.innerHTML = "";
+                    const saveBtn = el("button", "btn btn-sm btn-primary", "💾 保存");
+                    saveBtn.onclick = () => {
+                        const lines = contentDiv.innerText.split("\n").filter(l => l.trim());
+                        proj.mergedReferences = lines;
+                        Workflow.setMergedReferences(lines);
+                        contentDiv.contentEditable = "false";
+                        contentDiv.style.outline = "";
+                        contentDiv.style.background = "";
+                        contentDiv.style.padding = "";
+                        renderStep3();
+                        toast("参考文献已保存", "success");
+                    };
+                    const cancelBtn = el("button", "btn btn-sm btn-outline", "取消");
+                    cancelBtn.onclick = () => { renderStep3(); };
+                    refActions.appendChild(saveBtn);
+                    refActions.appendChild(cancelBtn);
+                };
+                refActions.appendChild(editRefBtn);
+                refCard.appendChild(refActions);
                 kpResult.appendChild(refCard);
             }
             proj.mergedSkeleton.forEach(sec => {

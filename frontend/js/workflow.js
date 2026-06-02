@@ -131,6 +131,11 @@ const Workflow = (() => {
         return project.mergedReferences || [];
     }
 
+    function setMergedReferences(refs) {
+        project.mergedReferences = refs;
+        Storage.save(project);
+    }
+
     function parseSkeletonSections(text) {
         const lines = text.split("\n").filter(l => l.trim());
         const sections = [];
@@ -352,7 +357,8 @@ const Workflow = (() => {
         load, current, setStep, canAccessStep, getStepStatus,
         addLiterature, removeLiterature, setLiteratureSkeleton,
         setLiteratureReferences,
-        setMergedSkeleton, getMergedReferences, setKeypoints, setBulkKeypoints,
+        setMergedSkeleton, getMergedReferences, setMergedReferences,
+        setKeypoints, setBulkKeypoints,
         setKeypointStatus, setProse,
         addTemplate, removeTemplate, getTemplates,
         saveArticleSelection, getArticleSelection,
