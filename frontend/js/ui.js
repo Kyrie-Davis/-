@@ -784,23 +784,37 @@
             }
             if (startIdx < 0) return [];
             const refText = text.substring(startIdx);
-            const refs = [];
-            // 按 [1] 或 1. 或 [1] 模式切割
             const lines = refText.split("\n");
-            let current = "";
+            // 检测参考文献格式
+            let numberedCount = 0;
+            let plainCount = 0;
             for (const line of lines) {
-                const m = line.match(/^\s*\[?\d+\]?[.\s]+/);
-                if (m && current.trim().length > 10) {
-                    refs.push(current.trim());
-                    current = line.replace(m[0], "").trim();
-                } else if (m) {
-                    current = line.replace(m[0], "").trim();
-                } else if (current) {
-                    current += " " + line.trim();
+                if (/^\s*\[?\d+\]?[.\s]+/.test(line)) numberedCount++;
+                else if (/[A-Z]|[一-鿿].*\d{4}|\[[JDSMRCN]\]/.test(line)) plainCount++;
+            }
+            const refs = [];
+            if (numberedCount > plainCount) {
+                // 有编号的格式
+                let current = "";
+                for (const line of lines) {
+                    const m = line.match(/^\s*\[?\d+\]?[.\s]+/);
+                    if (m) {
+                        if (current.trim().length > 10) refs.push(current.trim());
+                        current = line.replace(m[0], "").trim();
+                    } else if (current) {
+                        current += " " + line.trim();
+                    }
+                }
+                if (current.trim().length > 10) refs.push(current.trim());
+            } else {
+                // 无编号格式：每行一条参考文献
+                for (const line of lines) {
+                    const t = line.trim();
+                    if (t.length > 15 && !/^(参考|文献|Ref|ref)/i.test(t)) {
+                        refs.push(t);
+                    }
                 }
             }
-            if (current.trim().length > 10) refs.push(current.trim());
-            // 过滤掉明显不是参考文献的行
             return refs.filter(r => r.length > 15 && !/^[①②③④⑤⑥⑦⑧⑨⑩]/.test(r));
         }
 
