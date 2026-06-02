@@ -555,14 +555,6 @@
         if (meta.author) html += "姓名：" + escapeHtml(meta.author) + "<br>";
         if (meta.studentId) html += "学号：" + escapeHtml(meta.studentId);
         html += "</div>";
-        // 参考文献
-        const refs = Workflow.getMergedReferences();
-        if (refs.length > 0) {
-            html += "<div class='pw-section'><div class='pw-h1'>参考文献</div>";
-            refs.forEach(r => { html += "<div class='pw-body' style='text-indent:0'>" + escapeHtml(r) + "</div>"; });
-            html += "</div>";
-        }
-
         proj.mergedSkeleton.forEach(sec => {
             html += "<div class='pw-section'>";
             html += "<div class='pw-h1'>" + escapeHtml(sec.number + " " + sec.title) + "</div>";
@@ -582,6 +574,13 @@
             }
             html += "</div>";
         });
+        // 参考文献放在最后
+        const refs = Workflow.getMergedReferences();
+        if (refs.length > 0) {
+            html += "<div class='pw-section'><div class='pw-h1'>参考文献</div>";
+            refs.forEach(r => { html += "<div class='pw-body' style='text-indent:0'>" + escapeHtml(r) + "</div>"; });
+            html += "</div>";
+        }
         preview.innerHTML = html;
     }
 
