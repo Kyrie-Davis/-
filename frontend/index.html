@@ -17,7 +17,7 @@
             </select>
             <button id="btn-delete-project" class="btn btn-outline btn-sm" title="删除所选项目" style="display:none;color:var(--danger)">✕</button>
             <button id="btn-new-project" class="btn btn-outline">+ 新建项目</button>
-            <button id="btn-settings" class="btn btn-outline" title="设置 API Key">⚙</button>
+            <button id="btn-settings" class="btn btn-outline">设置</button>
         </div>
     </header>
 
@@ -61,7 +61,7 @@
                     <p>拖拽 PDF 文件到此处，或点击选择</p>
                     <input type="file" id="file-input" accept=".pdf" hidden multiple>
                     <button class="btn btn-primary" id="btn-select-pdf">选择 PDF 文件</button>
-                    <p class="upload-hint">单次 ≤3 篇全文，不超过 10MB/篇</p>
+                    <p class="upload-hint">单次 ≤5 篇全文，不超过 10MB/篇</p>
                 </div>
                 <div id="literature-list" class="lit-list"></div>
                 <div class="action-bar">
@@ -183,6 +183,21 @@
             <button class="btn btn-primary" id="btn-settings-save">保存</button>
         </div>
     </dialog>
+
+    <div id="welcome-overlay" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:999;display:flex;align-items:center;justify-content:center">
+        <div style="background:#fff;border-radius:12px;padding:32px 40px;max-width:520px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,.2);position:relative">
+            <button onclick="this.closest('#welcome-overlay').remove();localStorage.setItem('welcome_dismissed','1')" style="position:absolute;top:12px;right:16px;background:none;border:none;font-size:20px;cursor:pointer;color:var(--text-muted)">✕</button>
+            <h3 style="margin:0 0 16px;font-size:18px">📋 使用指南</h3>
+            <ol style="padding-left:20px;font-size:14px;line-height:2.2;color:var(--text);margin:0">
+                <li>点击右上角 <b>⚙</b>，任选一个大模型注册 API Key 并接入</li>
+                <li>准备 <b>1-5 篇 PDF 文献</b></li>
+                <li>任选每篇文章拆解出来的 <b>全文架构和段落叙事逻辑</b></li>
+                <li>审核段落叙事逻辑是否要修改（一般不用，但可以改）</li>
+                <li>「<b>模板导入</b>」处投放各个课程论文的模板要求</li>
+                <li>填写 <b>学院、专业班级、姓名、学号</b>，然后点击导出 Word</li>
+            </ol>
+        </div>
+    </div>
 
     <script src="/js/storage.js"></script>
     <script src="/js/api.js"></script>

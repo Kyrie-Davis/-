@@ -97,6 +97,15 @@ const Workflow = (() => {
         return project.templates || [];
     }
 
+    function saveArticleSelection(sel) {
+        project.articleSelection = sel;
+        Storage.save(project);
+    }
+
+    function getArticleSelection() {
+        return project.articleSelection || {};
+    }
+
     function setMergedSkeleton(skeletonText) {
         const sections = parseSkeletonSections(skeletonText);
         project.mergedSkeleton = sections;
@@ -326,6 +335,7 @@ const Workflow = (() => {
         setMergedSkeleton, setKeypoints, setBulkKeypoints,
         setKeypointStatus, setProse,
         addTemplate, removeTemplate, getTemplates,
+        saveArticleSelection, getArticleSelection,
         getMergedSkeletonText, buildSkeletonPrompt,
         buildKeypointForSection, buildFinalPaper,
         escapeLatex, buildLatexPaper,

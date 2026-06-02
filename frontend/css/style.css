@@ -53,6 +53,11 @@ body {
     align-items: center;
     gap: 12px;
 }
+#btn-settings {
+    font-size: 24px;
+    padding: 8px 14px;
+    line-height: 1;
+}
 
 /* ── Body ── */
 #app-body {

@@ -191,14 +191,18 @@
     function rebuildMergedFromCheckboxes() {
         const proj = Workflow.current();
         const hasSkeleton = proj.literature.filter(l => l.skeleton);
+        const savedSel = Workflow.getArticleSelection();
         const parts = [];
         const paraMap = {};
         let seq = 0;
         hasSkeleton.forEach((lit, litIdx) => {
             const sections = parseArticleSections(lit.skeleton);
             sections.forEach(sec => {
-                const cb = document.getElementById("sel_" + litIdx + "_" + sec.number);
-                if (cb && cb.checked) {
+                const key = litIdx + "_" + sec.number;
+                // 优先读 DOM checkbox，回退到 savedSel
+                const cb = document.getElementById("sel_" + key);
+                const checked = (cb && cb.checked) || savedSel[key];
+                if (checked) {
                     seq++;
                     parts.push(seq + ". " + sec.title);
                     paraMap["sec_" + (seq - 1)] = sec.paraSkeleton;
@@ -221,6 +225,7 @@
         pool.innerHTML = "";
         const labels = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         const hasSkeleton = proj.literature.filter(l => l.skeleton);
+        const savedSel = Workflow.getArticleSelection();
 
         hasSkeleton.forEach((lit, idx) => {
             const sections = parseArticleSections(lit.skeleton);
@@ -229,9 +234,12 @@
             card.innerHTML = "<h4>📄 文献" + labels[idx] + "：" + escapeHtml(lit.filename) + "</h4>"
                 + "<div class='skeleton-check-grid'>"
                 + sections.map(sec => {
-                    const cbId = "sel_" + idx + "_" + sec.number;
+                    const key = idx + "_" + sec.number;
+                    const checked = savedSel[key] ? " checked" : "";
+                    const cbId = "sel_" + key;
                     return "<label class='skeleton-check-item'><input type='checkbox' id='" + cbId
-                        + "' onchange='window._onSkeletonCheck()'><span>" + sec.number + ". " + escapeHtml(sec.title) + "</span></label>";
+                        + "'" + checked + " onchange='window._onSkeletonCheck()'><span>"
+                        + sec.number + ". " + escapeHtml(sec.title) + "</span></label>";
                 }).join("")
                 + "</div>";
             pool.appendChild(card);
@@ -242,6 +250,14 @@
             $("#merged-skeleton-display").innerHTML =
                 "<pre>" + escapeHtml(Workflow.getMergedSkeletonText()) + "</pre>";
             $("#merged-skeleton-editor").value = Workflow.getMergedSkeletonText();
+        } else if (Object.keys(savedSel).length > 0) {
+            rebuildMergedFromCheckboxes();
+            if (proj.mergedSkeleton.length > 0) {
+                $("#merged-skeleton").classList.remove("hidden");
+                $("#merged-skeleton-display").innerHTML =
+                    "<pre>" + escapeHtml(Workflow.getMergedSkeletonText()) + "</pre>";
+                $("#merged-skeleton-editor").value = Workflow.getMergedSkeletonText();
+            }
         } else {
             $("#merged-skeleton").classList.add("hidden");
         }
@@ -249,6 +265,16 @@
     }
 
     window._onSkeletonCheck = function () {
+        // 保存当前勾选状态
+        const sel = {};
+        document.querySelectorAll(".skeleton-check-item input[type='checkbox']").forEach(cb => {
+            if (cb.checked) {
+                const key = cb.id.replace("sel_", "");
+                sel[key] = true;
+            }
+        });
+        Workflow.saveArticleSelection(sel);
+
         const mergedText = rebuildMergedFromCheckboxes();
         if (mergedText) {
             $("#merged-skeleton").classList.remove("hidden");
@@ -921,5 +947,10 @@
         updateFooter();
     }
 
+    // 已关闭过使用指南则自动移除
+    if (localStorage.getItem("welcome_dismissed")) {
+        const ov = document.getElementById("welcome-overlay");
+        if (ov) ov.remove();
+    }
     document.addEventListener("DOMContentLoaded", init);
 })();
