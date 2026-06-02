@@ -207,8 +207,14 @@
             const sec = sections.find(s => s.number === num);
             if (!sec) return;
             seq++;
-            parts.push(seq + ". " + sec.title);
-            paraMap["sec_" + (seq - 1)] = sec.paraSkeleton;
+            const newNum = String(seq);
+            parts.push(newNum + ". " + sec.title);
+            // 重新编号段落骨架中的子序号
+            let renum = sec.paraSkeleton;
+            renum = renum.replace(/^\d+\.\s/, newNum + ". ");
+            const subRx = new RegExp("^" + num + "\\.(\\d+)", "gm");
+            renum = renum.replace(subRx, newNum + ".$1");
+            paraMap["sec_" + (seq - 1)] = renum;
         });
         const mergedText = parts.join("\n");
         if (mergedText) {
