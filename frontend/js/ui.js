@@ -192,22 +192,23 @@
         const proj = Workflow.current();
         const hasSkeleton = proj.literature.filter(l => l.skeleton);
         const savedSel = Workflow.getArticleSelection();
+        // 按点击顺序排序
+        const ordered = Object.entries(savedSel)
+            .filter(([, v]) => v)
+            .sort(([, a], [, b]) => (typeof a === "number" ? a : 0) - (typeof b === "number" ? b : 0));
         const parts = [];
         const paraMap = {};
         let seq = 0;
-        hasSkeleton.forEach((lit, litIdx) => {
+        ordered.forEach(([key]) => {
+            const [litIdx, num] = key.split("_");
+            const lit = hasSkeleton[parseInt(litIdx)];
+            if (!lit) return;
             const sections = parseArticleSections(lit.skeleton);
-            sections.forEach(sec => {
-                const key = litIdx + "_" + sec.number;
-                // 优先读 DOM checkbox，回退到 savedSel
-                const cb = document.getElementById("sel_" + key);
-                const checked = (cb && cb.checked) || savedSel[key];
-                if (checked) {
-                    seq++;
-                    parts.push(seq + ". " + sec.title);
-                    paraMap["sec_" + (seq - 1)] = sec.paraSkeleton;
-                }
-            });
+            const sec = sections.find(s => s.number === num);
+            if (!sec) return;
+            seq++;
+            parts.push(seq + ". " + sec.title);
+            paraMap["sec_" + (seq - 1)] = sec.paraSkeleton;
         });
         const mergedText = parts.join("\n");
         if (mergedText) {
@@ -235,7 +236,7 @@
                 + "<div class='skeleton-check-grid'>"
                 + sections.map(sec => {
                     const key = idx + "_" + sec.number;
-                    const checked = savedSel[key] ? " checked" : "";
+                    const checked = key in savedSel ? " checked" : "";
                     const cbId = "sel_" + key;
                     return "<label class='skeleton-check-item'><input type='checkbox' id='" + cbId
                         + "'" + checked + " onchange='window._onSkeletonCheck()'><span>"
@@ -265,15 +266,19 @@
     }
 
     window._onSkeletonCheck = function () {
-        // 保存当前勾选状态
-        const sel = {};
+        // 保存当前勾选状态及点击顺序
+        const savedSel = Workflow.getArticleSelection();
+        let maxOrder = 0;
+        Object.values(savedSel).forEach(v => { if (typeof v === "number" && v > maxOrder) maxOrder = v; });
         document.querySelectorAll(".skeleton-check-item input[type='checkbox']").forEach(cb => {
+            const key = cb.id.replace("sel_", "");
             if (cb.checked) {
-                const key = cb.id.replace("sel_", "");
-                sel[key] = true;
+                if (!savedSel[key]) savedSel[key] = ++maxOrder;
+            } else {
+                delete savedSel[key];
             }
         });
-        Workflow.saveArticleSelection(sel);
+        Workflow.saveArticleSelection(savedSel);
 
         const mergedText = rebuildMergedFromCheckboxes();
         if (mergedText) {
