@@ -209,11 +209,11 @@
             seq++;
             const newNum = String(seq);
             parts.push(newNum + ". " + sec.title);
-            // 重新编号段落骨架中的子序号
+            // 重新编号段落骨架中的子序号（兼容缩进）
             let renum = sec.paraSkeleton;
             renum = renum.replace(/^\d+\.\s/, newNum + ". ");
-            const subRx = new RegExp("^" + num + "\\.(\\d+)", "gm");
-            renum = renum.replace(subRx, newNum + ".$1");
+            const subRx = new RegExp("^(\\s*)" + num + "\\.(\\d+)", "gm");
+            renum = renum.replace(subRx, "$1" + newNum + ".$2");
             paraMap["sec_" + (seq - 1)] = renum;
         });
         const mergedText = parts.join("\n");
